@@ -28,6 +28,10 @@
   .msj.error{color:var(--error)}
   .listo{text-align:center;padding:12px 0}
   .listo h2{margin:0 0 8px;font-size:22px;color:var(--ok)}
+  .cupon{display:flex;align-items:center;gap:14px;margin:0 0 6px;padding:14px;border:2px dashed var(--accion);border-radius:12px;background:#fafafa}
+  .cupon-monto{font-size:34px;font-weight:800;line-height:1;letter-spacing:-.5px}
+  .cupon-txt{display:flex;flex-direction:column;font-size:14px;color:var(--suave)}
+  .cupon-txt strong{font-size:16px;color:var(--texto)}
   .pie{margin-top:14px;font-size:12px;color:var(--suave);text-align:center}
   [hidden]{display:none!important}
 </style>
@@ -39,6 +43,11 @@
     <p class="gancho">En minutos te digo si calificas y cuánto pagarías al mes, y te aparto el carro 24 horas.</p>
     <p class="asesor" id="asesor" hidden></p>
 
+    <div class="cupon" aria-label="Cupón de 500 dólares">
+      <div class="cupon-monto">$500</div>
+      <div class="cupon-txt"><strong>Cupón para tu inicial</strong><span>Llena tus datos y es tuyo al comprar tu carro.</span></div>
+    </div>
+
     <form id="f" novalidate>
       <label class="campo" for="nombre">Nombre y apellido</label>
       <input id="nombre" type="text" autocomplete="name" required>
@@ -46,7 +55,7 @@
       <label class="campo" for="telefono">Teléfono</label>
       <input id="telefono" type="tel" inputmode="tel" autocomplete="tel" placeholder="(407) 000-0000" required>
 
-      <label class="campo">¿Cuánto puedes dar de inicial?</label>
+      <label class="campo">¿Cuánto puedes dar de inicial para conseguir el pago más bajo posible en el carro que quieres?</label>
       <div class="opciones" id="inicial">
         <button type="button" data-v="0-500">$0 – $500</button>
         <button type="button" data-v="500-1000">$500 – $1,000</button>
@@ -67,6 +76,7 @@
   <div class="tarjeta listo" id="listo" hidden>
     <h2>¡Listo!</h2>
     <p id="listoTxt">Recibimos tus datos. Te escribo en unos minutos con tu resultado.</p>
+    <p><strong>Tu cupón de $500 para la inicial quedó guardado.</strong></p>
   </div>
   <p class="pie">Tus datos solo se usan para tu compra.</p>
 </main>
@@ -79,7 +89,8 @@ const API = "https://xwxjutaqouaeocvxawlw.supabase.co/functions/v1/precalifica";
 const VENDEDORES = { laura: "Laura" };
 
 const q = new URLSearchParams(location.search);
-const v = (q.get("v") || "").toLowerCase().trim();
+// El vendedor viene en el link corto (landing.auto-republic.com/laura) o en ?v=laura.
+const v = (q.get("v") || location.pathname.split("/").filter(Boolean).pop() || "").toLowerCase().replace(/\.html$/, "").trim();
 const o = (q.get("o") || "").toLowerCase().trim();   // origen opcional: mp / ad / wa
 if (VENDEDORES[v]) {
   const a = document.getElementById("asesor");
