@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pre-calificación rápida</title>
+<meta name="robots" content="noindex">
+<style>
+  :root{--fondo:#f6f6f6;--tarjeta:#fff;--texto:#1d1d1d;--suave:#666;--borde:#d6d6d6;--accion:#1d1d1d;--ok:#1f7a3a;--error:#b3261e}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--fondo);color:var(--texto);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+  main{max-width:440px;margin:0 auto;padding:20px 16px 40px}
+  .tarjeta{background:var(--tarjeta);border:1px solid var(--borde);border-radius:14px;padding:20px 16px}
+  h1{font-size:22px;line-height:1.25;margin:0 0 8px}
+  .gancho{margin:0 0 18px;color:var(--suave)}
+  .asesor{font-size:14px;color:var(--suave);margin:0 0 14px}
+  label.campo{display:block;font-weight:600;font-size:15px;margin:14px 0 6px}
+  input[type=text],input[type=tel]{width:100%;min-height:48px;padding:10px 12px;font-size:17px;border:1px solid var(--borde);border-radius:10px;background:#fff;color:var(--texto)}
+  input:focus{outline:2px solid var(--accion);outline-offset:1px}
+  .opciones{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .opciones button{min-height:48px;border:1px solid var(--borde);border-radius:10px;background:#fff;font-size:16px;color:var(--texto);cursor:pointer}
+  .opciones button[aria-pressed=true]{border:2px solid var(--accion);font-weight:700}
+  .permiso{display:flex;gap:12px;align-items:flex-start;margin:20px 0 4px;font-size:14px;color:var(--suave)}
+  .permiso input{width:24px;height:24px;flex:0 0 24px;margin:0}
+  .enviar{width:100%;min-height:52px;margin-top:18px;border:0;border-radius:12px;background:var(--accion);color:#fff;font-size:18px;font-weight:700;cursor:pointer}
+  .enviar:disabled{opacity:.55}
+  .msj{margin-top:12px;font-size:15px}
+  .msj.error{color:var(--error)}
+  .listo{text-align:center;padding:12px 0}
+  .listo h2{margin:0 0 8px;font-size:22px;color:var(--ok)}
+  .pie{margin-top:14px;font-size:12px;color:var(--suave);text-align:center}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <div class="tarjeta" id="formulario">
+    <h1>Pre-calificación rápida</h1>
+    <p class="gancho">En minutos te digo si calificas y cuánto pagarías al mes, y te aparto el carro 24 horas.</p>
+    <p class="asesor" id="asesor" hidden></p>
+
+    <form id="f" novalidate>
+      <label class="campo" for="nombre">Nombre y apellido</label>
+      <input id="nombre" type="text" autocomplete="name" required>
+
+      <label class="campo" for="telefono">Teléfono</label>
+      <input id="telefono" type="tel" inputmode="tel" autocomplete="tel" placeholder="(407) 000-0000" required>
+
+      <label class="campo">¿Cuánto puedes dar de inicial?</label>
+      <div class="opciones" id="inicial">
+        <button type="button" data-v="0-500">$0 – $500</button>
+        <button type="button" data-v="500-1000">$500 – $1,000</button>
+        <button type="button" data-v="1000-2000">$1,000 – $2,000</button>
+        <button type="button" data-v="2000+">Más de $2,000</button>
+      </div>
+
+      <label class="permiso">
+        <input type="checkbox" id="permiso">
+        <span id="textoPermiso">Acepto que Auto Republic me contacte por llamada y mensaje de texto, incluso automatizados o con inteligencia artificial (voz artificial), sobre mi compra. No es obligatorio para comprar. Puedo cancelar respondiendo STOP.</span>
+      </label>
+
+      <button class="enviar" id="btn" type="submit">Ver si califico</button>
+      <p class="msj" id="msj" role="status"></p>
+    </form>
+  </div>
+
+  <div class="tarjeta listo" id="listo" hidden>
+    <h2>¡Listo!</h2>
+    <p id="listoTxt">Recibimos tus datos. Te escribo en unos minutos con tu resultado.</p>
+  </div>
+  <p class="pie">Tus datos solo se usan para tu compra.</p>
+</main>
+
+<script>
+// Versión del texto de permiso: si se cambia el texto, se cambia la versión.
+const VERSION_PERMISO = "v1-2dic2026";
+const API = "https://xwxjutaqouaeocvxawlw.supabase.co/functions/v1/precalifica";
+// Solo el nombre de pila para mostrar; el dueño real lo decide el servidor por el código.
+const VENDEDORES = { laura: "Laura" };
+
+const q = new URLSearchParams(location.search);
+const v = (q.get("v") || "").toLowerCase().trim();
+const o = (q.get("o") || "").toLowerCase().trim();   // origen opcional: mp / ad / wa
+if (VENDEDORES[v]) {
+  const a = document.getElementById("asesor");
+  a.textContent = "Te atiende: " + VENDEDORES[v];
+  a.hidden = false;
+}
+
+let inicial = "";
+document.querySelectorAll("#inicial button").forEach(b => {
+  b.addEventListener("click", () => {
+    document.querySelectorAll("#inicial button").forEach(x => x.setAttribute("aria-pressed", "false"));
+    b.setAttribute("aria-pressed", "true");
+    inicial = b.dataset.v;
+  });
+});
+
+const msj = document.getElementById("msj");
+document.getElementById("f").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  msj.className = "msj"; msj.textContent = "";
+  const nombre = document.getElementById("nombre").value.trim();
+  const tel = document.getElementById("telefono").value.replace(/\D/g, "").slice(-10);
+  if (nombre.length < 2) return falla("Escribe tu nombre.");
+  if (tel.length !== 10) return falla("Escribe un teléfono de 10 dígitos.");
+  if (!inicial) return falla("Elige cuánto puedes dar de inicial.");
+  const permiso = document.getElementById("permiso").checked;
+  const btn = document.getElementById("btn");
+  btn.disabled = true; btn.textContent = "Enviando…";
+  try {
+    const r = await fetch(API, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        vendedor: v, origen: o, nombre, telefono: tel, inicial,
+        permiso, texto_permiso: permiso ? document.getElementById("textoPermiso").textContent : "",
+        version_permiso: VERSION_PERMISO, pagina: location.href,
+      }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || !d.ok) throw new Error(d.error || "error");
+    document.getElementById("formulario").hidden = true;
+    if (VENDEDORES[v]) document.getElementById("listoTxt").textContent =
+      "Recibimos tus datos. " + VENDEDORES[v] + " te escribe en unos minutos con tu resultado.";
+    document.getElementById("listo").hidden = false;
+  } catch (_) {
+    btn.disabled = false; btn.textContent = "Ver si califico";
+    falla("No se pudo enviar. Revisa tu conexión e inténtalo otra vez.");
+  }
+});
+function falla(t){ msj.className = "msj error"; msj.textContent = t; }
+</script>
+</body>
+</html>
