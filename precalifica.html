@@ -96,6 +96,23 @@ document.querySelectorAll("#inicial button").forEach(b => {
   });
 });
 
+// Marca del aparato: sirve para detectar si un vendedor llena el formulario por sus clientes
+// (el mismo teléfono/computadora aparece con varios clientes distintos).
+function aparato(){
+  try{
+    let id = localStorage.getItem("ar_ap");
+    if(!id){ id = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now()); localStorage.setItem("ar_ap", id); }
+    return id;
+  }catch(_){ return ""; }
+}
+function huella(){
+  const s = [navigator.userAgent, navigator.language, screen.width + "x" + screen.height, screen.colorDepth,
+    devicePixelRatio, Intl.DateTimeFormat().resolvedOptions().timeZone, navigator.hardwareConcurrency || "", navigator.maxTouchPoints || 0].join("|");
+  let h = 0; for (let i = 0; i < s.length; i++) { h = (h * 31 + s.charCodeAt(i)) | 0; }
+  return (h >>> 0).toString(36);
+}
+const inicio = Date.now();
+
 const msj = document.getElementById("msj");
 document.getElementById("f").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -116,6 +133,7 @@ document.getElementById("f").addEventListener("submit", async (e) => {
         vendedor: v, origen: o, nombre, telefono: tel, inicial,
         permiso, texto_permiso: permiso ? document.getElementById("textoPermiso").textContent : "",
         version_permiso: VERSION_PERMISO, pagina: location.href,
+        aparato: aparato(), huella: huella(), segundos: Math.round((Date.now() - inicio) / 1000),
       }),
     });
     const d = await r.json().catch(() => ({}));
